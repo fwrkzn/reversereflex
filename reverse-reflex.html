@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Reverse Reflex</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Space+Mono:wght@400;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f13;
+    --fg: #f0f0f0;
+    --accent: #ff3c5a;
+    --accent2: #00e5ff;
+    --combo: #ffe566;
+    --timer-color: #ff3c5a;
+    --font-display: 'Black Ops One', cursive;
+    --font-mono: 'Space Mono', monospace;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    touch-action: none;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #game-container {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  .screen.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* ── START SCREEN ── */
+  #start-screen {
+    background: var(--bg);
+    gap: 16px;
+  }
+  .title-wrap {
+    position: relative;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  .title-main {
+    font-family: var(--font-display);
+    font-size: clamp(2.8rem, 10vw, 6rem);
+    line-height: 1;
+    letter-spacing: 2px;
+    color: var(--fg);
+    text-shadow:
+      0 0 30px rgba(0,229,255,.5),
+      0 0 60px rgba(0,229,255,.2);
+    animation: pulse-title 2.5s ease-in-out infinite;
+  }
+  .title-sub {
+    font-family: var(--font-display);
+    font-size: clamp(1.1rem, 4vw, 2rem);
+    color: var(--accent);
+    letter-spacing: 6px;
+    text-shadow: 0 0 20px rgba(255,60,90,.6);
+    margin-top: 4px;
+  }
+  @keyframes pulse-title {
+    0%,100% { text-shadow: 0 0 30px rgba(0,229,255,.5), 0 0 60px rgba(0,229,255,.2); }
+    50%      { text-shadow: 0 0 50px rgba(0,229,255,.9), 0 0 100px rgba(0,229,255,.4); }
+  }
+
+  .start-hint {
+    font-size: clamp(.8rem, 2.5vw, 1rem);
+    color: rgba(240,240,240,.5);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    animation: blink 1.4s ease-in-out infinite;
+    margin-top: 20px;
+  }
+  @keyframes blink { 0%,100%{opacity:.4} 50%{opacity:1} }
+
+  .rules-box {
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 12px;
+    padding: 18px 28px;
+    max-width: min(440px, 88vw);
+    background: rgba(255,255,255,.03);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rules-box .rule {
+    font-size: clamp(.7rem, 2.2vw, .85rem);
+    color: rgba(240,240,240,.65);
+    line-height: 1.6;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .rules-box .rule span.tag {
+    color: var(--accent2);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .best-score-start {
+    font-size: clamp(.75rem, 2vw, .9rem);
+    color: rgba(240,240,240,.35);
+    letter-spacing: 2px;
+  }
+
+  /* ── GAME SCREEN ── */
+  #game-screen {
+    background: var(--bg);
+    transition: background 0.25s ease;
+  }
+
+  .hud {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: clamp(12px,3vw,22px) clamp(16px,4vw,32px);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .hud-score {
+    font-family: var(--font-display);
+    font-size: clamp(1.4rem,4vw,2.2rem);
+    color: var(--fg);
+  }
+  .hud-score span {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: clamp(.55rem,1.5vw,.75rem);
+    color: rgba(240,240,240,.4);
+    letter-spacing: 3px;
+    margin-bottom: 2px;
+  }
+  .hud-combo {
+    font-family: var(--font-display);
+    font-size: clamp(1.1rem,3vw,1.6rem);
+    color: var(--combo);
+    text-shadow: 0 0 20px rgba(255,229,102,.6);
+    text-align: right;
+    opacity: 0;
+    transform: scale(.8);
+    transition: opacity .2s, transform .2s;
+  }
+  .hud-combo.show {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .hud-combo span {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: clamp(.5rem,1.4vw,.7rem);
+    color: rgba(255,229,102,.5);
+    letter-spacing: 3px;
+  }
+
+  /* Timer bar */
+  .timer-bar-wrap {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 6px;
+    background: rgba(255,255,255,.07);
+  }
+  .timer-bar {
+    height: 100%;
+    background: var(--timer-color);
+    width: 100%;
+    transform-origin: left;
+    transition: background .15s;
+    box-shadow: 0 0 10px var(--timer-color);
+  }
+
+  /* Command area */
+  .command-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(10px,2.5vh,20px);
+    position: relative;
+  }
+
+  .prefix-text {
+    font-family: var(--font-mono);
+    font-size: clamp(.8rem,2.5vw,1.2rem);
+    letter-spacing: 4px;
+    color: rgba(240,240,240,.45);
+    text-transform: uppercase;
+    height: 1.6em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .command-word {
+    font-family: var(--font-display);
+    font-size: clamp(4.5rem, 18vw, 11rem);
+    line-height: 1;
+    letter-spacing: -1px;
+    color: var(--word-color, var(--fg));
+    position: relative;
+    will-change: transform, opacity;
+    transition: color .15s;
+    text-align: center;
+  }
+  .command-word.enter-anim {
+    animation: word-enter .22s cubic-bezier(.34,1.56,.64,1) forwards;
+  }
+  @keyframes word-enter {
+    from { transform: scale(.55); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+
+  /* Touch zones (invisible) */
+  .touch-zones {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    pointer-events: all;
+  }
+  .touch-zone {
+    flex: 1;
+    cursor: pointer;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: clamp(24px,5vh,48px);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .touch-zone-label {
+    font-family: var(--font-display);
+    font-size: clamp(.7rem,2vw,1rem);
+    letter-spacing: 4px;
+    color: rgba(240,240,240,.15);
+    pointer-events: none;
+  }
+  .touch-zone:active .touch-zone-label { color: rgba(240,240,240,.4); }
+  .touch-zone.left-zone { border-right: 1px solid rgba(255,255,255,.04); }
+
+  /* Flash overlay */
+  .flash-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    border-radius: 0;
+  }
+
+  /* ── GAME OVER SCREEN ── */
+  #over-screen {
+    background: var(--bg);
+    gap: 0;
+  }
+  .over-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem,9vw,5.5rem);
+    color: var(--accent);
+    text-shadow: 0 0 40px rgba(255,60,90,.5);
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+    text-align: center;
+  }
+  .over-subtitle {
+    font-size: clamp(.65rem,2vw,.85rem);
+    color: rgba(240,240,240,.3);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: clamp(24px,5vh,42px);
+    text-align: center;
+  }
+  .scores-grid {
+    display: flex;
+    gap: clamp(20px,5vw,50px);
+    margin-bottom: clamp(28px,5vh,48px);
+  }
+  .score-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .score-block .label {
+    font-size: clamp(.6rem,1.8vw,.75rem);
+    letter-spacing: 3px;
+    color: rgba(240,240,240,.35);
+    text-transform: uppercase;
+  }
+  .score-block .value {
+    font-family: var(--font-display);
+    font-size: clamp(2.8rem,9vw,5rem);
+    line-height: 1;
+    color: var(--fg);
+  }
+  .score-block.best .value { color: var(--combo); text-shadow: 0 0 20px rgba(255,229,102,.4); }
+  .score-block.best.new-record .value {
+    animation: record-glow 1s ease-in-out infinite;
+  }
+  @keyframes record-glow {
+    0%,100%{ text-shadow: 0 0 20px rgba(255,229,102,.4); }
+    50%    { text-shadow: 0 0 50px rgba(255,229,102,1),  0 0 80px rgba(255,229,102,.5); }
+  }
+  .new-record-badge {
+    font-size: clamp(.55rem,1.6vw,.7rem);
+    letter-spacing: 2px;
+    color: var(--combo);
+    background: rgba(255,229,102,.12);
+    border: 1px solid rgba(255,229,102,.3);
+    padding: 2px 8px;
+    border-radius: 30px;
+    text-transform: uppercase;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity .3s .2s, transform .3s .2s;
+  }
+  .new-record-badge.show { opacity: 1; transform: translateY(0); }
+
+  .restart-btn {
+    font-family: var(--font-display);
+    font-size: clamp(.9rem,3vw,1.2rem);
+    letter-spacing: 4px;
+    color: var(--bg);
+    background: var(--fg);
+    border: none;
+    padding: clamp(12px,2.5vh,18px) clamp(36px,7vw,64px);
+    border-radius: 4px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: transform .15s, box-shadow .15s, background .15s;
+    box-shadow: 0 0 0 rgba(240,240,240,0);
+    margin-top: clamp(4px,1vh,12px);
+  }
+  .restart-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 30px rgba(240,240,240,.2);
+  }
+  .restart-btn:active { transform: scale(.97); }
+
+  /* ── PARTICLES ── */
+  #particle-canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* ── SHAKE ── */
+  @keyframes shake {
+    0%   { transform: translate(0,0) rotate(0); }
+    15%  { transform: translate(-7px, 3px) rotate(-.4deg); }
+    30%  { transform: translate(6px,-3px) rotate(.3deg); }
+    45%  { transform: translate(-5px, 2px) rotate(-.2deg); }
+    60%  { transform: translate(4px,-1px) rotate(.2deg); }
+    75%  { transform: translate(-2px, 1px) rotate(0); }
+    100% { transform: translate(0,0) rotate(0); }
+  }
+  .shaking { animation: shake .38s ease forwards; }
+
+  /* ── CORRECT FLASH ── */
+  @keyframes correct-flash {
+    0%   { opacity: .28; }
+    100% { opacity: 0;   }
+  }
+  .correct-anim { animation: correct-flash .3s ease forwards; }
+
+  /* ── WRONG FLASH ── */
+  @keyframes wrong-flash {
+    0%   { opacity: .5; }
+    100% { opacity: 0; }
+  }
+  .wrong-anim { animation: wrong-flash .35s ease forwards; }
+</style>
+</head>
+<body>
+<div id="game-container">
+
+  <!-- Particle canvas -->
+  <canvas id="particle-canvas"></canvas>
+
+  <!-- Flash overlay (lives inside game-screen) -->
+  <!-- START SCREEN -->
+  <div id="start-screen" class="screen active">
+    <div class="title-wrap">
+      <div class="title-main">REVERSE</div>
+      <div class="title-sub">REFLEX</div>
+    </div>
+    <div class="rules-box">
+      <div class="rule"><span class="tag">RÈGLE</span> Appuie toujours sur la direction OPPOSÉE.</div>
+      <div class="rule"><span class="tag">GAUCHE</span> affiché → appuie sur <strong style="color:#fff">DROITE</strong></div>
+      <div class="rule"><span class="tag">DROITE</span> affiché → appuie sur <strong style="color:#fff">GAUCHE</strong></div>
+      <div class="rule"><span class="tag">ALERTE</span> Les mots mentent. Seul le mot principal compte.</div>
+    </div>
+    <div class="start-hint">appuie ou tape pour commencer</div>
+    <div class="best-score-start" id="start-best">MEILLEUR &nbsp;—</div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game-screen" class="screen">
+    <div class="flash-overlay" id="flash-overlay"></div>
+
+    <!-- HUD -->
+    <div class="hud">
+      <div class="hud-score"><span>SCORE</span><span id="score-display">0</span></div>
+      <div class="hud-combo" id="combo-display"><span>COMBO</span><span id="combo-count">x2</span></div>
+    </div>
+
+    <!-- Command -->
+    <div class="command-area" id="command-area">
+      <div class="prefix-text" id="prefix-text"></div>
+      <div class="command-word" id="command-word">LEFT</div>
+    </div>
+
+    <!-- Touch zones -->
+    <div class="touch-zones">
+      <div class="touch-zone left-zone" id="touch-left">
+        <div class="touch-zone-label">◀ GAUCHE</div>
+      </div>
+      <div class="touch-zone right-zone" id="touch-right">
+        <div class="touch-zone-label">DROITE ▶</div>
+      </div>
+    </div>
+
+    <!-- Timer bar -->
+    <div class="timer-bar-wrap">
+      <div class="timer-bar" id="timer-bar"></div>
+    </div>
+  </div>
+
+  <!-- OVER SCREEN -->
+  <div id="over-screen" class="screen">
+    <div class="over-title">FIN DE PARTIE</div>
+    <div class="over-subtitle" id="over-sub">Mauvaise direction</div>
+    <div class="scores-grid">
+      <div class="score-block">
+        <div class="label">Score</div>
+        <div class="value" id="over-score">0</div>
+      </div>
+      <div class="score-block best" id="best-block">
+        <div class="label">Meilleur</div>
+        <div class="value" id="over-best">0</div>
+        <div class="new-record-badge" id="new-record-badge">NOUVEAU RECORD</div>
+      </div>
+    </div>
+    <button class="restart-btn" id="restart-btn">REJOUER</button>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  CONSTANTS & CONFIG
+// ─────────────────────────────────────────────
+const CFG = {
+  baseDuration: 2000,      // ms per round
+  minDuration: 500,
+  speedStep: 40,           // ms reduction per round
+  speedEvery: 3,           // rounds before speedup
+  comboThreshold: 3,       // streak needed to show combo
+};
+
+const COLORS = [
+  ['#0f0f13','#f0f0f0'], ['#12090f','#f0f0f0'],
+  ['#091215','#f0f0f0'], ['#0a0f09','#f0f0f0'],
+  ['#110b0b','#f0f0f0'], ['#09090f','#f0f0f0'],
+];
+const ACCENT_COLORS = ['#ff3c5a','#00e5ff','#ffe566','#b388ff','#69ff84','#ff8c42','#ff61d2'];
+const BG_COLORS = [
+  '#1a0a14','#0a1a1a','#0f0f1a','#1a1a0a','#0a1a0f',
+  '#1a0f0a','#0a0a1a','#150a1a','#0a151a',
+];
+
+// ─────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────
+const S = {
+  state: 'start', // start | game | over
+  score: 0,
+  best: 0,
+  streak: 0,
+  round: 0,
+  duration: CFG.baseDuration,
+  currentDirection: null, // 'LEFT' | 'RIGHT'
+  roundStart: 0,
+  animFrame: null,
+  answered: false,
+  timerExpired: false,
+};
+
+// ─────────────────────────────────────────────
+//  DOM REFS
+// ─────────────────────────────────────────────
+const DOM = {
+  container: document.getElementById('game-container'),
+  startScreen: document.getElementById('start-screen'),
+  gameScreen: document.getElementById('game-screen'),
+  overScreen: document.getElementById('over-screen'),
+  scoreDisplay: document.getElementById('score-display'),
+  comboDisplay: document.getElementById('combo-display'),
+  comboCount: document.getElementById('combo-count'),
+  commandWord: document.getElementById('command-word'),
+  prefixText: document.getElementById('prefix-text'),
+  timerBar: document.getElementById('timer-bar'),
+  flashOverlay: document.getElementById('flash-overlay'),
+  overScore: document.getElementById('over-score'),
+  overBest: document.getElementById('over-best'),
+  overSub: document.getElementById('over-sub'),
+  bestBlock: document.getElementById('best-block'),
+  newRecordBadge: document.getElementById('new-record-badge'),
+  restartBtn: document.getElementById('restart-btn'),
+  startBest: document.getElementById('start-best'),
+  canvas: document.getElementById('particle-canvas'),
+};
+
+const ctx = DOM.canvas.getContext('2d');
+
+// ─────────────────────────────────────────────
+//  UTILS
+// ─────────────────────────────────────────────
+function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function loadBest() {
+  try { return parseInt(localStorage.getItem('rr_best') || '0', 10) || 0; } catch(e){ return 0; }
+}
+function saveBest(v) {
+  try { localStorage.setItem('rr_best', String(v)); } catch(e){}
+}
+
+// ─────────────────────────────────────────────
+//  SCREEN TRANSITIONS
+// ─────────────────────────────────────────────
+function showScreen(name) {
+  [DOM.startScreen, DOM.gameScreen, DOM.overScreen].forEach(el => {
+    el.classList.remove('active');
+  });
+  const map = { start: DOM.startScreen, game: DOM.gameScreen, over: DOM.overScreen };
+  if (map[name]) map[name].classList.add('active');
+  S.state = name;
+}
+
+// ─────────────────────────────────────────────
+//  PARTICLE SYSTEM
+// ─────────────────────────────────────────────
+const particles = [];
+
+function resizeCanvas() {
+  DOM.canvas.width  = window.innerWidth;
+  DOM.canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 2 + Math.random() * 6;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 2,
+      life: 1,
+      decay: 0.025 + Math.random() * 0.035,
+      r: 3 + Math.random() * 4,
+      color,
+    });
+  }
+}
+
+function updateParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.18;
+    p.life -= p.decay;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function drawParticles() {
+  ctx.clearRect(0, 0, DOM.canvas.width, DOM.canvas.height);
+  for (const p of particles) {
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ─────────────────────────────────────────────
+//  SCREEN SHAKE
+// ─────────────────────────────────────────────
+function shakeScreen() {
+  DOM.container.classList.remove('shaking');
+  void DOM.container.offsetWidth;
+  DOM.container.classList.add('shaking');
+  DOM.container.addEventListener('animationend', () => {
+    DOM.container.classList.remove('shaking');
+  }, { once: true });
+}
+
+// ─────────────────────────────────────────────
+//  FLASH
+// ─────────────────────────────────────────────
+function flash(correct) {
+  const el = DOM.flashOverlay;
+  el.style.background = correct ? '#00ff88' : '#ff2244';
+  el.classList.remove('correct-anim', 'wrong-anim');
+  void el.offsetWidth;
+  el.classList.add(correct ? 'correct-anim' : 'wrong-anim');
+}
+
+// ─────────────────────────────────────────────
+//  BUILD COMMAND
+// ─────────────────────────────────────────────
+// Direction display map
+const DIR_DISPLAY = { LEFT: 'GAUCHE', RIGHT: 'DROITE' };
+
+// prefixes that are confusing but the LAST word is the direction
+const TRICKY_PREFIXES = ['PAS ', 'PRESQUE ', 'JAMAIS ', 'VRAIMENT ', 'UN PEU '];
+const FAKE_PREFIXES   = ['PEUT-ÊTRE ', 'GENRE ', 'SÛREMENT '];
+
+function buildCommand() {
+  const dir = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
+  S.currentDirection = dir;
+
+  let prefix = '';
+  const r = Math.random();
+  if (r < 0.25)      prefix = rand(TRICKY_PREFIXES);
+  else if (r < 0.38) prefix = rand(FAKE_PREFIXES);
+
+  // Word color: random accent, possibly misleading
+  const wordColor = rand(ACCENT_COLORS);
+
+  // Position bias: sometimes show word skewed
+  const xBias = (Math.random() < 0.3)
+    ? (dir === 'LEFT' ? '8vw' : '-8vw')
+    : '0px';
+
+  return { dir, prefix, wordColor, xBias };
+}
+
+// ─────────────────────────────────────────────
+//  RENDER ROUND
+// ─────────────────────────────────────────────
+function renderRound() {
+  const { dir, prefix, wordColor, xBias } = buildCommand();
+
+  // Background color
+  const bg = rand(BG_COLORS);
+  DOM.gameScreen.style.background = bg;
+
+  // Timer bar color
+  const tc = rand(ACCENT_COLORS);
+  DOM.timerBar.style.background = tc;
+  DOM.timerBar.style.boxShadow = `0 0 12px ${tc}`;
+  document.documentElement.style.setProperty('--timer-color', tc);
+
+  // Set prefix
+  DOM.prefixText.textContent = prefix;
+
+  // Set word
+  const wordEl = DOM.commandWord;
+  wordEl.style.setProperty('--word-color', wordColor);
+  wordEl.style.color = wordColor;
+  wordEl.style.transform = `translateX(${xBias})`;
+  wordEl.textContent = DIR_DISPLAY[dir];
+  wordEl.classList.remove('enter-anim');
+  void wordEl.offsetWidth;
+  wordEl.classList.add('enter-anim');
+
+  // Reset timer bar
+  DOM.timerBar.style.transformOrigin = 'left';
+  DOM.timerBar.style.transform = 'scaleX(1)';
+  DOM.timerBar.style.transition = 'none';
+  void DOM.timerBar.offsetWidth;
+  DOM.timerBar.style.transition = `transform ${S.duration}ms linear`;
+  DOM.timerBar.style.transform = 'scaleX(0)';
+
+  S.roundStart = performance.now();
+  S.answered = false;
+  S.timerExpired = false;
+}
+
+// ─────────────────────────────────────────────
+//  GAME LOOP
+// ─────────────────────────────────────────────
+function gameLoop(ts) {
+  if (S.state !== 'game') return;
+
+  updateParticles();
+  drawParticles();
+
+  if (!S.answered) {
+    const elapsed = ts - S.roundStart;
+    if (elapsed >= S.duration && !S.timerExpired) {
+      S.timerExpired = true;
+      endGame('time');
+      return;
+    }
+  }
+
+  S.animFrame = requestAnimationFrame(gameLoop);
+}
+
+// ─────────────────────────────────────────────
+//  START GAME
+// ─────────────────────────────────────────────
+function startGame() {
+  S.score   = 0;
+  S.streak  = 0;
+  S.round   = 0;
+  S.duration = CFG.baseDuration;
+  S.answered = false;
+
+  DOM.scoreDisplay.textContent = '0';
+  DOM.comboDisplay.classList.remove('show');
+
+  showScreen('game');
+  nextRound();
+
+  S.animFrame = requestAnimationFrame(gameLoop);
+}
+
+function nextRound() {
+  S.round++;
+
+  // Speed up
+  if (S.round > 1 && (S.round - 1) % CFG.speedEvery === 0) {
+    S.duration = Math.max(CFG.minDuration, S.duration - CFG.speedStep);
+  }
+
+  renderRound();
+}
+
+// ─────────────────────────────────────────────
+//  INPUT HANDLING
+// ─────────────────────────────────────────────
+function handleInput(inputDir) {
+  if (S.state !== 'game' || S.answered || S.timerExpired) return;
+  S.answered = true;
+
+  // Correct = opposite of the displayed word
+  const correct = (inputDir !== S.currentDirection);
+
+  if (correct) {
+    S.score++;
+    S.streak++;
+    DOM.scoreDisplay.textContent = S.score;
+
+    flash(true);
+
+    // Particles
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight / 2;
+    spawnParticles(cx, cy, rand(ACCENT_COLORS), 18 + S.streak * 2);
+
+    // Combo
+    if (S.streak >= CFG.comboThreshold) {
+      DOM.comboCount.textContent = `x${S.streak}`;
+      DOM.comboDisplay.classList.add('show');
+    } else {
+      DOM.comboDisplay.classList.remove('show');
+    }
+
+    // Vibrate (short, satisfying)
+    try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
+
+    // Pause then next round
+    S.animFrame = requestAnimationFrame(gameLoop);
+    setTimeout(() => {
+      if (S.state === 'game') nextRound();
+    }, 160);
+
+  } else {
+    flash(false);
+    shakeScreen();
+    try { navigator.vibrate && navigator.vibrate([80, 40, 80]); } catch(e){}
+    endGame('wrong');
+  }
+}
+
+// ─────────────────────────────────────────────
+//  END GAME
+// ─────────────────────────────────────────────
+function endGame(reason) {
+  cancelAnimationFrame(S.animFrame);
+  S.state = 'over';
+
+  const isNewRecord = S.score > S.best;
+  if (isNewRecord) {
+    S.best = S.score;
+    saveBest(S.best);
+  }
+
+  DOM.overScore.textContent = S.score;
+  DOM.overBest.textContent  = S.best;
+  DOM.overSub.textContent   = reason === 'time' ? 'Trop lent !' : 'Mauvaise direction !';
+
+  DOM.bestBlock.classList.toggle('new-record', isNewRecord);
+  DOM.newRecordBadge.classList.toggle('show', isNewRecord);
+
+  DOM.startBest.textContent = `MEILLEUR  ${S.best}`;
+
+  // Final particles
+  if (reason === 'wrong') {
+    spawnParticles(window.innerWidth/2, window.innerHeight/2, '#ff3c5a', 30);
+  }
+
+  showScreen('over');
+  updateParticles();
+  drawParticles();
+}
+
+// ─────────────────────────────────────────────
+//  KEYBOARD
+// ─────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (S.state === 'game') {
+    if (e.key === 'ArrowLeft')  handleInput('LEFT');
+    if (e.key === 'ArrowRight') handleInput('RIGHT');
+    if (e.key === 'a' || e.key === 'A') handleInput('LEFT');
+    if (e.key === 'd' || e.key === 'D') handleInput('RIGHT');
+  } else if (S.state === 'start') {
+    startGame();
+  } else if (S.state === 'over') {
+    startGame();
+  }
+});
+
+// ─────────────────────────────────────────────
+//  MOUSE CLICK (half-screen)
+// ─────────────────────────────────────────────
+DOM.gameScreen.addEventListener('click', e => {
+  // Only raw clicks on game screen (not touch zones — handled separately)
+  if (S.state !== 'game') return;
+  const mid = window.innerWidth / 2;
+  handleInput(e.clientX < mid ? 'LEFT' : 'RIGHT');
+});
+
+// ─────────────────────────────────────────────
+//  TOUCH ZONES
+// ─────────────────────────────────────────────
+function preventScroll(e) { e.preventDefault(); }
+document.addEventListener('touchmove', preventScroll, { passive: false });
+
+document.getElementById('touch-left').addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (S.state === 'game') handleInput('LEFT');
+  else if (S.state === 'start') startGame();
+  else if (S.state === 'over') startGame();
+}, { passive: false });
+
+document.getElementById('touch-right').addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (S.state === 'game') handleInput('RIGHT');
+  else if (S.state === 'start') startGame();
+  else if (S.state === 'over') startGame();
+}, { passive: false });
+
+// Touch on start/over screens
+DOM.startScreen.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (S.state === 'start') startGame();
+}, { passive: false });
+DOM.overScreen.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (S.state === 'over') startGame();
+}, { passive: false });
+
+// Mouse on start/over screens
+DOM.startScreen.addEventListener('click', () => {
+  if (S.state === 'start') startGame();
+});
+
+DOM.restartBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  startGame();
+});
+
+// ─────────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────────
+(function init() {
+  S.best = loadBest();
+  DOM.startBest.textContent = S.best > 0 ? `MEILLEUR  ${S.best}` : 'MEILLEUR  —';
+  DOM.overBest.textContent = S.best;
+
+  // Particle loop on non-game screens
+  function idleLoop() {
+    if (S.state !== 'game') {
+      updateParticles();
+      drawParticles();
+    }
+    requestAnimationFrame(idleLoop);
+  }
+  requestAnimationFrame(idleLoop);
+})();
+</script>
+</body>
+</html>
